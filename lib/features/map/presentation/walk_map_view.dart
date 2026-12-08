@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:walkloop/core/l10n/app_strings.dart';
 import 'package:walkloop/core/models/walk_request.dart';
 import 'package:walkloop/core/models/walk_route.dart';
 
@@ -212,6 +213,7 @@ class _ZoomControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
     return Material(
       elevation: 3,
       borderRadius: BorderRadius.circular(12),
@@ -220,7 +222,7 @@ class _ZoomControls extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           IconButton(
-            tooltip: 'Приблизить',
+            tooltip: strings.zoomIn,
             onPressed: onZoomIn,
             icon: const Icon(Icons.add),
             visualDensity: VisualDensity.compact,
@@ -231,7 +233,7 @@ class _ZoomControls extends StatelessWidget {
             color: theme.colorScheme.outlineVariant,
           ),
           IconButton(
-            tooltip: 'Отдалить',
+            tooltip: strings.zoomOut,
             onPressed: onZoomOut,
             icon: const Icon(Icons.remove),
             visualDensity: VisualDensity.compact,

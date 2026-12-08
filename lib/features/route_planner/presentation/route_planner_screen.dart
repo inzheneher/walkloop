@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:walkloop/core/config/app_settings_provider.dart';
+import 'package:walkloop/core/l10n/app_strings.dart';
 import 'package:walkloop/core/models/walk_request.dart';
 import 'package:walkloop/core/models/walk_route.dart';
 import 'package:walkloop/features/map/presentation/walk_map_view.dart';
@@ -109,17 +110,20 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
     );
   }
 
-  String _formatDuration(Duration duration) {
-    final totalMinutes = duration.inMinutes.clamp(1, 999);
-    final hours = totalMinutes ~/ 60;
-    final mins = totalMinutes % 60;
-    if (hours == 0) {
-      return '$mins мин';
-    }
-    if (mins == 0) {
-      return '$hours ч';
-    }
-    return '$hours ч $mins мин';
+  String _localizeLocationError(String code, AppStrings strings) {
+    return switch (code) {
+      'location_permission_denied' => strings.locationPermissionDenied,
+      'location_unavailable' => strings.locationUnavailable,
+      _ => code,
+    };
+  }
+
+  String _localizeRouteError(String code, AppStrings strings) {
+    return switch (code) {
+      'select_end_point_first' => strings.selectEndPointError,
+      'route_generation_failed' => strings.routeGenerationFailed,
+      _ => code,
+    };
   }
 
   @override
@@ -128,12 +132,13 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
     final settings = ref.watch(appSettingsProvider);
     final notifier = ref.read(routePlannerProvider.notifier);
     final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
 
     final tapHint = state.mode == WalkMode.loop
-        ? 'Нажмите на карту, чтобы переставить старт A'
+        ? strings.tapHintStart
         : state.tapTarget == MapTapTarget.end
-            ? 'Нажмите на карту, чтобы выбрать финиш B'
-            : 'Нажмите на карту, чтобы переставить старт A';
+            ? strings.tapHintEnd
+            : strings.tapHintStart;
 
     return Scaffold(
       body: Stack(
@@ -169,16 +174,16 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                             children: <Widget>[
                               Expanded(
                                 child: SegmentedButton<WalkMode>(
-                                  segments: const <ButtonSegment<WalkMode>>[
+                                  segments: <ButtonSegment<WalkMode>>[
                                     ButtonSegment<WalkMode>(
                                       value: WalkMode.loop,
-                                      label: Text('Петля A → A'),
-                                      icon: Icon(Icons.loop),
+                                      label: Text(strings.modeLoop),
+                                      icon: const Icon(Icons.loop),
                                     ),
                                     ButtonSegment<WalkMode>(
                                       value: WalkMode.pointToPoint,
-                                      label: Text('Из A в B'),
-                                      icon: Icon(Icons.route),
+                                      label: Text(strings.modePointToPoint),
+                                      icon: const Icon(Icons.route),
                                     ),
                                   ],
                                   selected: <WalkMode>{state.mode},
@@ -189,7 +194,7 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                               ),
                               const SizedBox(width: 4),
                               IconButton(
-                                tooltip: 'Настройки',
+                                tooltip: strings.settingsTooltip,
                                 onPressed: _openSettings,
                                 icon: Icon(
                                   Icons.settings,
@@ -206,7 +211,7 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
                                 ChoiceChip(
-                                  label: const Text('Ставить старт A'),
+                                  label: Text(strings.tapStartChip),
                                   selected:
                                       state.tapTarget == MapTapTarget.start,
                                   onSelected: (_) =>
@@ -214,7 +219,7 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 ChoiceChip(
-                                  label: const Text('Ставить финиш B'),
+                                  label: Text(strings.tapEndChip),
                                   selected: state.tapTarget == MapTapTarget.end,
                                   onSelected: (_) =>
                                       notifier.setTapTarget(MapTapTarget.end),
@@ -254,7 +259,10 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                state.locationError!,
+                                _localizeLocationError(
+                                  state.locationError!,
+                                  strings,
+                                ),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onErrorContainer,
                                 ),
@@ -264,7 +272,7 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                               onPressed: state.isLocating
                                   ? null
                                   : () => _locateAndCenter(),
-                              child: const Text('Повторить'),
+                              child: Text(strings.retry),
                             ),
                           ],
                         ),
@@ -307,7 +315,7 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                         ),
                       FloatingActionButton(
                         heroTag: 'recenter_gps_fab',
-                        tooltip: 'Центрировать на мне',
+                        tooltip: strings.centerOnMe,
                         onPressed: state.isLocating
                             ? null
                             : () => _locateAndCenter(snapStartPoint: false),
@@ -326,8 +334,11 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                   _PlannerBottomCard(
                     state: state,
                     notifier: notifier,
+                    strings: strings,
                     hasOrsApiKey: settings.hasOrsApiKey,
-                    formatDuration: _formatDuration,
+                    routeErrorText: state.routeError == null
+                        ? null
+                        : _localizeRouteError(state.routeError!, strings),
                     onGenerate: _onGenerateRoutes,
                     onStartWalk: _onStartWalk,
                     onOpenSettings: _openSettings,
@@ -350,8 +361,9 @@ class _PlannerBottomCard extends StatelessWidget {
   const _PlannerBottomCard({
     required this.state,
     required this.notifier,
+    required this.strings,
     required this.hasOrsApiKey,
-    required this.formatDuration,
+    required this.routeErrorText,
     required this.onGenerate,
     required this.onStartWalk,
     required this.onOpenSettings,
@@ -360,8 +372,9 @@ class _PlannerBottomCard extends StatelessWidget {
 
   final RoutePlannerState state;
   final RoutePlannerNotifier notifier;
+  final AppStrings strings;
   final bool hasOrsApiKey;
-  final String Function(Duration) formatDuration;
+  final String? routeErrorText;
   final VoidCallback onGenerate;
   final VoidCallback onStartWalk;
   final VoidCallback onOpenSettings;
@@ -387,16 +400,16 @@ class _PlannerBottomCard extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   child: SegmentedButton<WalkGoalType>(
-                    segments: const <ButtonSegment<WalkGoalType>>[
+                    segments: <ButtonSegment<WalkGoalType>>[
                       ButtonSegment<WalkGoalType>(
                         value: WalkGoalType.distance,
-                        label: Text('Дистанция'),
-                        icon: Icon(Icons.straighten, size: 18),
+                        label: Text(strings.goalDistance),
+                        icon: const Icon(Icons.straighten, size: 18),
                       ),
                       ButtonSegment<WalkGoalType>(
                         value: WalkGoalType.duration,
-                        label: Text('Время'),
-                        icon: Icon(Icons.schedule, size: 18),
+                        label: Text(strings.goalDuration),
+                        icon: const Icon(Icons.schedule, size: 18),
                       ),
                     ],
                     selected: <WalkGoalType>{state.goalType},
@@ -411,7 +424,7 @@ class _PlannerBottomCard extends StatelessWidget {
                     onTap: onOpenSettings,
                     borderRadius: BorderRadius.circular(8),
                     child: Tooltip(
-                      message: 'Нажмите, чтобы добавить API-ключ ORS',
+                      message: strings.demoTooltip,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -439,6 +452,7 @@ class _PlannerBottomCard extends StatelessWidget {
               _DistanceControls(
                 distanceKm: state.targetDistanceKm,
                 estimatedMinutes: state.effectiveDurationMinutes,
+                strings: strings,
                 onChanged: notifier.setTargetDistanceKm,
               )
             else
@@ -447,13 +461,14 @@ class _PlannerBottomCard extends StatelessWidget {
                 walkingSpeedKmh: state.walkingSpeedKmh,
                 estimatedKm: state.effectiveDistanceKm,
                 speedPresets: _speedPresets,
+                strings: strings,
                 onDurationChanged: notifier.setTargetDurationMinutes,
                 onSpeedChanged: notifier.setWalkingSpeedKmh,
               ),
-            if (state.routeError != null) ...<Widget>[
+            if (routeErrorText != null) ...<Widget>[
               const SizedBox(height: 6),
               Text(
-                state.routeError!,
+                routeErrorText!,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.error,
                 ),
@@ -468,11 +483,13 @@ class _PlannerBottomCard extends StatelessWidget {
                     Expanded(
                       child: _RouteVariantCard(
                         route: state.routes[i],
+                        title: strings.routeVariantLabel(i + 1),
+                        kmUnit: strings.kmUnit,
                         color: WalkMapView.colorForVariant(i),
                         isSelected:
                             state.routes[i].id == state.selectedRoute?.id,
-                        durationLabel:
-                            formatDuration(state.routes[i].estimatedDuration),
+                        durationLabel: strings
+                            .formatDuration(state.routes[i].estimatedDuration),
                         onTap: () => onSelectRoute(state.routes[i]),
                       ),
                     ),
@@ -496,11 +513,11 @@ class _PlannerBottomCard extends StatelessWidget {
                     : const Icon(Icons.directions_walk),
                 label: Text(
                   state.isGeneratingRoutes
-                      ? 'Подбираем маршруты...'
+                      ? strings.findingRoutes
                       : state.mode == WalkMode.pointToPoint &&
                               state.endPoint == null
-                          ? 'Выберите точку B на карте'
-                          : 'Построить 3 маршрута',
+                          ? strings.pickPointBFirst
+                          : strings.buildThreeRoutes,
                 ),
               )
             else
@@ -515,7 +532,7 @@ class _PlannerBottomCard extends StatelessWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.refresh, size: 18),
-                    label: const Text('Другие'),
+                    label: Text(strings.regenerateShort),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -523,7 +540,7 @@ class _PlannerBottomCard extends StatelessWidget {
                       onPressed:
                           state.isGeneratingRoutes ? null : onStartWalk,
                       icon: const Icon(Icons.play_arrow),
-                      label: const Text('Начать прогулку'),
+                      label: Text(strings.startWalk),
                     ),
                   ),
                 ],
@@ -539,11 +556,13 @@ class _DistanceControls extends StatelessWidget {
   const _DistanceControls({
     required this.distanceKm,
     required this.estimatedMinutes,
+    required this.strings,
     required this.onChanged,
   });
 
   final double distanceKm;
   final int estimatedMinutes;
+  final AppStrings strings;
   final ValueChanged<double> onChanged;
 
   @override
@@ -556,13 +575,13 @@ class _DistanceControls extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             Text(
-              '${distanceKm.toStringAsFixed(1)} км',
+              '${distanceKm.toStringAsFixed(1)} ${strings.kmUnit}',
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             Text(
-              '≈ $estimatedMinutes мин',
+              '≈ $estimatedMinutes ${strings.minUnit}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -587,6 +606,7 @@ class _DurationControls extends StatelessWidget {
     required this.walkingSpeedKmh,
     required this.estimatedKm,
     required this.speedPresets,
+    required this.strings,
     required this.onDurationChanged,
     required this.onSpeedChanged,
   });
@@ -595,6 +615,7 @@ class _DurationControls extends StatelessWidget {
   final double walkingSpeedKmh;
   final double estimatedKm;
   final List<double> speedPresets;
+  final AppStrings strings;
   final ValueChanged<int> onDurationChanged;
   final ValueChanged<double> onSpeedChanged;
 
@@ -608,13 +629,13 @@ class _DurationControls extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             Text(
-              '$durationMinutes мин',
+              '$durationMinutes ${strings.minUnit}',
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             Text(
-              '≈ ${estimatedKm.toStringAsFixed(1)} км',
+              '≈ ${estimatedKm.toStringAsFixed(1)} ${strings.kmUnit}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -632,7 +653,7 @@ class _DurationControls extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             Text(
-              'Скорость:',
+              strings.speedLabel,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -642,7 +663,9 @@ class _DurationControls extends StatelessWidget {
               children: <Widget>[
                 for (final speed in speedPresets)
                   ChoiceChip(
-                    label: Text('${speed.toStringAsFixed(1)} км/ч'),
+                    label: Text(
+                      '${speed.toStringAsFixed(1)} ${strings.kmhUnit}',
+                    ),
                     selected: (walkingSpeedKmh - speed).abs() < 0.05,
                     visualDensity: VisualDensity.compact,
                     onSelected: (_) => onSpeedChanged(speed),
@@ -659,6 +682,8 @@ class _DurationControls extends StatelessWidget {
 class _RouteVariantCard extends StatelessWidget {
   const _RouteVariantCard({
     required this.route,
+    required this.title,
+    required this.kmUnit,
     required this.color,
     required this.isSelected,
     required this.durationLabel,
@@ -666,6 +691,8 @@ class _RouteVariantCard extends StatelessWidget {
   });
 
   final WalkRoute route;
+  final String title;
+  final String kmUnit;
   final Color color;
   final bool isSelected;
   final String durationLabel;
@@ -706,7 +733,7 @@ class _RouteVariantCard extends StatelessWidget {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    route.label,
+                    title,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w600,
@@ -717,7 +744,7 @@ class _RouteVariantCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '${route.distanceKm.toStringAsFixed(1)} км',
+              '${route.distanceKm.toStringAsFixed(1)} $kmUnit',
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),

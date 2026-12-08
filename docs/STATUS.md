@@ -15,6 +15,7 @@
   - Added `shared_preferences` and `lib/core/config/app_settings_provider.dart` (`AppSettingsNotifier`) to persist ORS API key & default walking speed on-device.
   - Added `lib/features/settings/presentation/settings_screen.dart` (accessible via ⚙️ button or tapping the `DEMO` badge) with clipboard paste, show/hide toggle, instant switch between `OrsRoutingProvider` and `MockRoutingProvider`.
   - Added `test/core/config/app_settings_provider_test.dart`.
+  - Added EN (default) / RU localization via `lib/core/l10n/app_strings.dart` and `MaterialApp` locale resolution (follows device locale, falls back to English for all non-Russian locales); verified with widget tests (`18/18 passed`).
 
 ## Next Up (Phase 4)
 1. Commit & push Phase 3 (`git push`).

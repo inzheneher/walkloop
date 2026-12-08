@@ -38,7 +38,7 @@ class OrsRoutingProvider implements RoutingProvider {
   Future<List<WalkRoute>> generateRoutes(WalkRequest request) async {
     if (apiKey.trim().isEmpty) {
       throw const RoutingException(
-        'ORS_API_KEY не задан. Передайте --dart-define=ORS_API_KEY=... для реального роутинга.',
+        'ORS API key is missing. Add it in Settings or pass --dart-define=ORS_API_KEY=...',
       );
     }
 
@@ -199,22 +199,22 @@ class OrsRoutingProvider implements RoutingProvider {
         body: jsonEncode(body),
       );
     } catch (error) {
-      throw RoutingException('Ошибка сети при обращении к OpenRouteService.', error);
+      throw RoutingException('Network error contacting OpenRouteService.', error);
     }
 
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw const RoutingException(
-        'OpenRouteService отклонил API-ключ (401/403). Проверьте ORS_API_KEY.',
+        'OpenRouteService rejected the API key (401/403). Check your key in Settings.',
       );
     }
     if (response.statusCode == 429) {
       throw const RoutingException(
-        'Превышен лимит запросов OpenRouteService (429). Попробуйте через минуту.',
+        'OpenRouteService rate limit exceeded (429). Please try again in a minute.',
       );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw RoutingException(
-        'OpenRouteService вернул ошибку HTTP ${response.statusCode}.',
+        'OpenRouteService returned HTTP ${response.statusCode}.',
       );
     }
 

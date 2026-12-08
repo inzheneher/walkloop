@@ -140,7 +140,7 @@ class WalkSessionNotifier extends Notifier<WalkSessionState> {
           return;
         }
         state = state.copyWith(
-          trackingError: 'Потерян сигнал GPS. Ожидание координат...',
+          trackingError: 'gps_signal_lost',
         );
       },
     );

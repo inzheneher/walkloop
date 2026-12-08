@@ -163,8 +163,7 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
       if (position == null) {
         state = state.copyWith(
           isLocating: false,
-          locationError:
-              'Нет доступа к геолокации. Вы можете выбрать точку старта тапом по карте.',
+          locationError: 'location_permission_denied',
         );
         return null;
       }
@@ -180,8 +179,7 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
     } catch (_) {
       state = state.copyWith(
         isLocating: false,
-        locationError:
-            'Не удалось определить GPS. Вы можете выбрать точку старта тапом по карте.',
+        locationError: 'location_unavailable',
       );
       return null;
     }
@@ -292,7 +290,7 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
   Future<List<WalkRoute>> generateRoutes() async {
     if (state.mode == WalkMode.pointToPoint && state.endPoint == null) {
       state = state.copyWith(
-        routeError: 'Сначала выберите точку финиша B на карте.',
+        routeError: 'select_end_point_first',
       );
       return const <WalkRoute>[];
     }
@@ -334,7 +332,7 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
     } catch (_) {
       state = state.copyWith(
         isGeneratingRoutes: false,
-        routeError: 'Не удалось построить маршруты. Попробуйте ещё раз.',
+        routeError: 'route_generation_failed',
       );
       return const <WalkRoute>[];
     }

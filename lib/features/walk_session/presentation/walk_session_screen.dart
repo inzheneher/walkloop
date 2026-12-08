@@ -1,6 +1,7 @@
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:walkloop/core/l10n/app_strings.dart';
 import 'package:walkloop/core/models/walk_route.dart';
 import 'package:walkloop/features/map/presentation/walk_map_view.dart';
 import 'package:walkloop/features/walk_session/providers/walk_session_provider.dart';
@@ -33,6 +34,7 @@ class _WalkSessionScreenState extends ConsumerState<WalkSessionScreen> {
 
   Future<void> _confirmAndFinish() async {
     final session = ref.read(walkSessionProvider);
+    final strings = AppStrings.of(context);
     if (session.elapsed.inSeconds < 15 && session.walkedDistanceMeters < 20) {
       ref.read(walkSessionProvider.notifier).stopWalk();
       if (mounted) {
@@ -45,19 +47,20 @@ class _WalkSessionScreenState extends ConsumerState<WalkSessionScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Завершить прогулку?'),
+          title: Text(strings.finishWalkDialogTitle),
           content: Text(
-            'Пройдено: ${session.walkedDistanceKm.toStringAsFixed(2)} км\n'
-            'Время: ${_formatElapsed(session.elapsed)}',
+            '${strings.walkedLabel}: '
+            '${session.walkedDistanceKm.toStringAsFixed(2)} ${strings.kmUnit}\n'
+            '${strings.timeLabel}: ${_formatElapsed(session.elapsed)}',
           ),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Продолжить'),
+              child: Text(strings.continueAction),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Завершить'),
+              child: Text(strings.finishAction),
             ),
           ],
         );
@@ -82,6 +85,7 @@ class _WalkSessionScreenState extends ConsumerState<WalkSessionScreen> {
     final session = ref.watch(walkSessionProvider);
     final notifier = ref.read(walkSessionProvider.notifier);
     final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
     final route = session.activeRoute;
     final startPoint = session.startPoint;
 
@@ -90,7 +94,7 @@ class _WalkSessionScreenState extends ConsumerState<WalkSessionScreen> {
         body: Center(
           child: FilledButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Вернуться к карте'),
+            child: Text(strings.backToMap),
           ),
         ),
       );
@@ -142,18 +146,18 @@ class _WalkSessionScreenState extends ConsumerState<WalkSessionScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: <Widget>[
                                 _MetricColumn(
-                                  label: 'Время',
+                                  label: strings.timeLabel,
                                   value: _formatElapsed(session.elapsed),
                                 ),
                                 _MetricColumn(
-                                  label: 'Пройдено',
+                                  label: strings.walkedLabel,
                                   value:
-                                      '${session.walkedDistanceKm.toStringAsFixed(2)} км',
+                                      '${session.walkedDistanceKm.toStringAsFixed(2)} ${strings.kmUnit}',
                                 ),
                                 _MetricColumn(
-                                  label: 'Маршрут',
+                                  label: strings.routeLabel,
                                   value:
-                                      '${route.distanceKm.toStringAsFixed(1)} км',
+                                      '${route.distanceKm.toStringAsFixed(1)} ${strings.kmUnit}',
                                 ),
                               ],
                             ),
@@ -181,7 +185,9 @@ class _WalkSessionScreenState extends ConsumerState<WalkSessionScreen> {
                             vertical: 8,
                           ),
                           child: Text(
-                            session.trackingError!,
+                            session.trackingError == 'gps_signal_lost'
+                                ? strings.gpsSignalLost
+                                : session.trackingError!,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onErrorContainer,
                             ),
@@ -198,7 +204,7 @@ class _WalkSessionScreenState extends ConsumerState<WalkSessionScreen> {
               bottom: 92,
               child: FloatingActionButton(
                 heroTag: 'walk_follow_user_fab',
-                tooltip: 'Центрировать на мне',
+                tooltip: strings.centerOnMe,
                 backgroundColor: session.followUser
                     ? theme.colorScheme.primaryContainer
                     : theme.colorScheme.surface,
@@ -229,7 +235,7 @@ class _WalkSessionScreenState extends ConsumerState<WalkSessionScreen> {
                     foregroundColor: theme.colorScheme.onErrorContainer,
                   ),
                   icon: const Icon(Icons.stop_circle_outlined),
-                  label: const Text('Завершить прогулку'),
+                  label: Text(strings.finishWalkButton),
                 ),
               ),
             ),

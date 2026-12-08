@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:walkloop/core/config/app_settings_provider.dart';
+import 'package:walkloop/core/l10n/app_strings.dart';
 import 'package:walkloop/features/route_planner/providers/route_planner_provider.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -37,7 +38,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Буфер обмена пуст')),
+        SnackBar(content: Text(AppStrings.of(context).clipboardEmpty)),
       );
       return;
     }
@@ -51,18 +52,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await ref
           .read(appSettingsProvider.notifier)
           .saveOrsApiKey(_apiKeyController.text);
-      // Clear cached demo routes so the next generation uses the updated key.
       ref.read(routePlannerProvider.notifier).clearRoutes();
       if (!mounted) {
         return;
       }
+      final strings = AppStrings.of(context);
       final hasKey = ref.read(appSettingsProvider).hasOrsApiKey;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            hasKey
-                ? 'API-ключ сохранён. Теперь строятся реальные маршруты!'
-                : 'Ключ очищен. Включён демо-режим.',
+            hasKey ? strings.apiKeySavedSnack : strings.apiKeyClearedSnack,
           ),
         ),
       );
@@ -82,10 +81,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final settings = ref.watch(appSettingsProvider);
     final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Настройки'),
+        title: Text(strings.settingsTitle),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -102,22 +102,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               title: Text(
                 settings.hasOrsApiKey
-                    ? 'OpenRouteService подключён'
-                    : 'Демо-режим (ключ не задан)',
+                    ? strings.orsConnectedTitle
+                    : strings.demoModeTitle,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
                 settings.isUsingSavedKey
-                    ? 'Используется ключ, сохранённый в приложении'
+                    ? strings.usingSavedKeySubtitle
                     : settings.hasOrsApiKey
-                        ? 'Используется ключ из параметров сборки (--dart-define)'
-                        : 'Добавьте бесплатный ключ ORS ниже для маршрутов по реальным улицам',
+                        ? strings.usingBuildKeySubtitle
+                        : strings.addKeyPromptSubtitle,
               ),
             ),
           ),
           const SizedBox(height: 16),
           Text(
-            'OpenRouteService API-ключ',
+            strings.orsApiKeySection,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -131,9 +131,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               labelText: 'ORS API Key',
-              hintText: 'Вставьте токен OpenRouteService',
+              hintText: strings.orsApiKeyHint,
               suffixIcon: IconButton(
-                tooltip: _obscureKey ? 'Показать ключ' : 'Скрыть ключ',
+                tooltip: _obscureKey
+                    ? strings.showKeyTooltip
+                    : strings.hideKeyTooltip,
                 icon: Icon(
                   _obscureKey ? Icons.visibility : Icons.visibility_off,
                 ),
@@ -147,13 +149,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               OutlinedButton.icon(
                 onPressed: _isSaving ? null : _pasteFromClipboard,
                 icon: const Icon(Icons.content_paste, size: 18),
-                label: const Text('Вставить'),
+                label: Text(strings.pasteAction),
               ),
               const SizedBox(width: 8),
               if (settings.isUsingSavedKey) ...<Widget>[
                 OutlinedButton(
                   onPressed: _isSaving ? null : _clearApiKey,
-                  child: const Text('Очистить'),
+                  child: Text(strings.clearAction),
                 ),
                 const SizedBox(width: 8),
               ],
@@ -161,16 +163,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 child: FilledButton.icon(
                   onPressed: _isSaving ? null : _saveApiKey,
                   icon: const Icon(Icons.save, size: 18),
-                  label: const Text('Сохранить'),
+                  label: Text(strings.saveAction),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            'Бесплатный ключ (2000 маршрутов/день) можно получить на '
-            'openrouteservice.org → Log In → Tokens → Create Token. '
-            'Ключ хранится только локально на вашем устройстве.',
+            strings.orsKeyHelpText,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -179,7 +179,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const Divider(),
           const SizedBox(height: 12),
           Text(
-            'Скорость ходьбы по умолчанию',
+            strings.defaultSpeedSection,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -188,14 +188,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Text(
-                'Используется при расчёте времени прогулки',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              Expanded(
+                child: Text(
+                  strings.defaultSpeedSubtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               Text(
-                '${settings.defaultWalkingSpeedKmh.toStringAsFixed(1)} км/ч',
+                '${settings.defaultWalkingSpeedKmh.toStringAsFixed(1)} ${strings.kmhUnit}',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
