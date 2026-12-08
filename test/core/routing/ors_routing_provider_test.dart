@@ -104,7 +104,8 @@ void main() {
         final options = payload['options']! as Map<String, Object?>;
         final roundTrip = options['round_trip']! as Map<String, Object?>;
         seenSeeds.add(roundTrip['seed']! as int);
-        expect(roundTrip['length'], equals(5000));
+        expect(roundTrip['length'], equals(4600));
+        expect(roundTrip['points'], equals(3));
 
         return http.Response(_fakeGeoJson(distanceMeters: 5100), 200);
       });
@@ -125,6 +126,43 @@ void main() {
       expect(seenSeeds.toSet(), hasLength(3));
       // 5100 m at 5 km/h = 3672 seconds (~61 min)
       expect(routes.first.estimatedDuration.inSeconds, closeTo(3672, 2));
+    });
+
+    test('rejects 13.4 km loop outlier and retries with scaled length',
+        () async {
+      final returnedDistances = <double>[13400, 5800, 4900, 5200, 4700];
+      final requestedLengths = <int>[];
+      var callIndex = 0;
+
+      final client = MockClient((request) async {
+        final payload = jsonDecode(request.body) as Map<String, Object?>;
+        final options = payload['options']! as Map<String, Object?>;
+        final roundTrip = options['round_trip']! as Map<String, Object?>;
+        requestedLengths.add(roundTrip['length']! as int);
+
+        final dist = returnedDistances[callIndex++];
+        return http.Response(_fakeGeoJson(distanceMeters: dist), 200);
+      });
+
+      final provider = OrsRoutingProvider(apiKey: 'test-key', client: client);
+      final routes = await provider.generateRoutes(
+        const WalkRequest(
+          start: LatLng(38.8620, -77.0590),
+          mode: WalkMode.loop,
+          goalType: WalkGoalType.distance,
+          targetDistanceMeters: 5000,
+          walkingSpeedKmh: 5.0,
+          variantCount: 3,
+        ),
+      );
+
+      expect(routes, hasLength(3));
+      // All returned routes must be strictly inside [4250 m, 5500 m].
+      for (final route in routes) {
+        expect(route.distanceMeters, inInclusiveRange(4250, 5500));
+      }
+      // After the 13.4 km outlier, the next request should shrink requested length.
+      expect(requestedLengths[1], lessThan(requestedLengths[0]));
     });
 
     test('refines A -> B detour when first attempt is too short', () async {

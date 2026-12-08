@@ -31,6 +31,8 @@ class OrsRoutingProvider implements RoutingProvider {
   static final Uri _directionsUri =
       Uri.parse('$baseUrl/v2/directions/foot-walking/geojson');
 
+  static const double _minAcceptedRatio = 0.85;
+  static const double _maxAcceptedRatio = 1.10;
   static const double _toleranceRatio = 0.10;
   static const int _maxDetourRefinements = 2;
 
@@ -49,35 +51,109 @@ class OrsRoutingProvider implements RoutingProvider {
   }
 
   Future<List<WalkRoute>> _generateLoopRoutes(WalkRequest request) async {
-    final targetMeters = request.effectiveTargetDistanceMeters.clamp(500, 50000);
-    final baseSeed = 1 + (request.seedOffset * 7);
-    final routes = <WalkRoute>[];
+    final targetMeters =
+        request.effectiveTargetDistanceMeters.clamp(500.0, 50000.0);
+    final minAllowed = targetMeters * _minAcceptedRatio;
+    final maxAllowed = targetMeters * _maxAcceptedRatio;
 
-    for (var i = 0; i < request.variantCount; i++) {
-      final seed = baseSeed + (i * 13);
+    final baseSeed = 1 + (request.seedOffset * 17);
+    final maxAttempts = request.variantCount * 3;
+
+    // ORS round_trip tends to overshoot around highways/barriers; start slightly
+    // conservative and use 3 waypoints to reduce forced detours.
+    var requestedLength = (targetMeters * 0.92).clamp(400.0, 50000.0);
+
+    final accepted = <WalkRoute>[];
+    final fallbacks = <WalkRoute>[];
+
+    for (var attempt = 0;
+        attempt < maxAttempts && accepted.length < request.variantCount;
+        attempt++) {
+      final seed = baseSeed + (attempt * 13);
       final body = <String, Object?>{
         'coordinates': <List<double>>[
           <double>[request.start.longitude, request.start.latitude],
         ],
         'options': <String, Object?>{
           'round_trip': <String, Object?>{
-            'length': targetMeters.round(),
-            'points': 4,
+            'length': requestedLength.round(),
+            'points': 3,
             'seed': seed,
           },
         },
       };
 
-      final parsed = await _requestRoute(
+      final candidate = await _requestRoute(
         body: body,
         id: 'ors-loop-$seed',
-        label: 'Вариант ${i + 1}',
+        label: 'Option ${attempt + 1}',
         walkingSpeedKmh: request.walkingSpeedKmh,
       );
-      routes.add(parsed);
+
+      if (candidate.distanceMeters >= minAllowed &&
+          candidate.distanceMeters <= maxAllowed) {
+        accepted.add(candidate);
+        // Keep requestedLength anchored near a working value.
+        requestedLength = (targetMeters * 0.92).clamp(400.0, 50000.0);
+      } else {
+        fallbacks.add(candidate);
+        // Adjust requestedLength for the next seed to pull back into range.
+        final ratio = targetMeters / candidate.distanceMeters.clamp(1.0, 1e9);
+        final damped = 1.0 + (ratio - 1.0) * 0.5;
+        requestedLength = (requestedLength * damped).clamp(
+          targetMeters * 0.55,
+          targetMeters * 1.08,
+        );
+      }
     }
 
-    return routes;
+    final result = List<WalkRoute>.of(accepted);
+    if (result.length < request.variantCount && fallbacks.isNotEmpty) {
+      // Only use fallbacks that aren't extreme outliers (<= 1.30x target),
+      // sorted by closeness to targetMeters.
+      final reasonableFallbacks = fallbacks
+          .where((r) => r.distanceMeters <= targetMeters * 1.30)
+          .toList()
+        ..sort(
+          (a, b) => (a.distanceMeters - targetMeters)
+              .abs()
+              .compareTo((b.distanceMeters - targetMeters).abs()),
+        );
+
+      for (final fb in reasonableFallbacks) {
+        if (result.length >= request.variantCount) {
+          break;
+        }
+        result.add(fb);
+      }
+
+      // Absolute last resort if every single route in a dense barrier area exceeded 1.30x.
+      if (result.isEmpty) {
+        fallbacks.sort(
+          (a, b) => (a.distanceMeters - targetMeters)
+              .abs()
+              .compareTo((b.distanceMeters - targetMeters).abs()),
+        );
+        result.add(fallbacks.first);
+      }
+    }
+
+    result.sort(
+      (a, b) => (a.distanceMeters - targetMeters)
+          .abs()
+          .compareTo((b.distanceMeters - targetMeters).abs()),
+    );
+
+    return <WalkRoute>[
+      for (var i = 0; i < result.length; i++)
+        WalkRoute(
+          id: result[i].id,
+          label: 'Option ${i + 1}',
+          points: result[i].points,
+          distanceMeters: result[i].distanceMeters,
+          estimatedDuration: result[i].estimatedDuration,
+        ),
+    ];
   }
 
   Future<List<WalkRoute>> _generateDetourRoutes(WalkRequest request) async {
