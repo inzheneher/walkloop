@@ -18,6 +18,7 @@
   - Added EN (default) / RU localization via `lib/core/l10n/app_strings.dart` and `MaterialApp` locale resolution (follows device locale, falls back to English for all non-Russian locales); verified with widget tests (`18/18 passed`).
   - Fixed ORS `round_trip` distance outliers (`0cbf2a1`) with strict `[0.85x .. 1.10x]` acceptance bounds, retry-with-scaling, and `points: 3`.
   - Added auto-appearing Compass / Reset-North button in `WalkMapView` and session route-generation history (`‹ Set N / M ›`) in `RoutePlannerNotifier` / `RoutePlannerScreen`.
+  - Generated and installed WalkLoop minimal WL app icon (`assets/icon/app_icon.png`) for Android (default + adaptive), iOS, and macOS via `flutter_launcher_icons`.
 
 ## Next Up (Phase 4)
 1. Commit & push Phase 3 (`git push`).
