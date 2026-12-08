@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,11 +12,14 @@ class WalkMapView extends StatelessWidget {
     required this.initialCenter,
     required this.startPoint,
     required this.mode,
-    required this.onTap,
+    this.onTap,
+    this.onUserPan,
     this.endPoint,
     this.currentLocation,
+    this.userHeadingDegrees,
     this.routes = const <WalkRoute>[],
     this.selectedRouteId,
+    this.walkedTrail = const <LatLng>[],
     this.initialZoom = 14.5,
     super.key,
   });
@@ -24,11 +29,14 @@ class WalkMapView extends StatelessWidget {
   final LatLng startPoint;
   final LatLng? endPoint;
   final LatLng? currentLocation;
+  final double? userHeadingDegrees;
   final WalkMode mode;
   final List<WalkRoute> routes;
   final String? selectedRouteId;
+  final List<LatLng> walkedTrail;
   final double initialZoom;
-  final ValueChanged<LatLng> onTap;
+  final ValueChanged<LatLng>? onTap;
+  final VoidCallback? onUserPan;
 
   static const List<Color> routePalette = <Color>[
     Color(0xFF1B5E20),
@@ -79,6 +87,12 @@ class WalkMapView extends StatelessWidget {
     final polylines = <Polyline>[
       ...unselectedPolylines,
       ...selectedPolylines,
+      if (walkedTrail.length >= 2)
+        Polyline(
+          points: walkedTrail,
+          strokeWidth: 3.5,
+          color: const Color(0xFF0288D1),
+        ),
     ];
 
     final markers = <Marker>[
@@ -103,44 +117,127 @@ class WalkMapView extends StatelessWidget {
             color: Color(0xFFD84315),
           ),
         ),
+      if (currentLocation != null && userHeadingDegrees != null)
+        Marker(
+          point: currentLocation!,
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          child: Transform.rotate(
+            angle: userHeadingDegrees! * (math.pi / 180.0),
+            child: const Icon(
+              Icons.navigation,
+              size: 22,
+              color: Color(0xFF0D47A1),
+            ),
+          ),
+        ),
     ];
 
-    return FlutterMap(
-      mapController: mapController,
-      options: MapOptions(
-        initialCenter: initialCenter,
-        initialZoom: initialZoom,
-        minZoom: 3,
-        maxZoom: 19,
-        onTap: (_, point) => onTap(point),
-      ),
+    return Stack(
       children: <Widget>[
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.inzheneher.walkloop',
-        ),
-        if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
-        if (currentLocation != null)
-          CircleLayer(
-            circles: <CircleMarker>[
-              CircleMarker(
-                point: currentLocation!,
-                radius: 22,
-                color: const Color(0xFF1E88E5).withValues(alpha: 0.2),
-                borderColor: const Color(0xFF1E88E5).withValues(alpha: 0.4),
-                borderStrokeWidth: 1,
-              ),
-              CircleMarker(
-                point: currentLocation!,
-                radius: 7,
-                color: const Color(0xFF1E88E5),
-                borderColor: Colors.white,
-                borderStrokeWidth: 2.5,
-              ),
-            ],
+        FlutterMap(
+          mapController: mapController,
+          options: MapOptions(
+            initialCenter: initialCenter,
+            initialZoom: initialZoom,
+            minZoom: 3,
+            maxZoom: 19,
+            onTap: onTap == null ? null : (_, point) => onTap!(point),
+            onPositionChanged: (_, hasGesture) {
+              if (hasGesture) {
+                onUserPan?.call();
+              }
+            },
           ),
-        MarkerLayer(markers: markers),
+          children: <Widget>[
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.inzheneher.walkloop',
+            ),
+            if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
+            if (currentLocation != null)
+              CircleLayer(
+                circles: <CircleMarker>[
+                  CircleMarker(
+                    point: currentLocation!,
+                    radius: 22,
+                    color: const Color(0xFF1E88E5).withValues(alpha: 0.2),
+                    borderColor: const Color(0xFF1E88E5).withValues(alpha: 0.4),
+                    borderStrokeWidth: 1,
+                  ),
+                  CircleMarker(
+                    point: currentLocation!,
+                    radius: 7,
+                    color: const Color(0xFF1E88E5),
+                    borderColor: Colors.white,
+                    borderStrokeWidth: 2.5,
+                  ),
+                ],
+              ),
+            MarkerLayer(markers: markers),
+          ],
+        ),
+        Positioned(
+          right: 12,
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: _ZoomControls(
+              onZoomIn: () => _stepZoom(1.0),
+              onZoomOut: () => _stepZoom(-1.0),
+            ),
+          ),
+        ),
       ],
+    );
+  }
+
+  void _stepZoom(double delta) {
+    final camera = mapController.camera;
+    final nextZoom = (camera.zoom + delta).clamp(3.0, 19.0);
+    mapController.move(camera.center, nextZoom);
+  }
+}
+
+class _ZoomControls extends StatelessWidget {
+  const _ZoomControls({
+    required this.onZoomIn,
+    required this.onZoomOut,
+  });
+
+  final VoidCallback onZoomIn;
+  final VoidCallback onZoomOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      elevation: 3,
+      borderRadius: BorderRadius.circular(12),
+      color: theme.colorScheme.surface.withValues(alpha: 0.92),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          IconButton(
+            tooltip: 'Приблизить',
+            onPressed: onZoomIn,
+            icon: const Icon(Icons.add),
+            visualDensity: VisualDensity.compact,
+          ),
+          Container(
+            width: 24,
+            height: 1,
+            color: theme.colorScheme.outlineVariant,
+          ),
+          IconButton(
+            tooltip: 'Отдалить',
+            onPressed: onZoomOut,
+            icon: const Icon(Icons.remove),
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
     );
   }
 }

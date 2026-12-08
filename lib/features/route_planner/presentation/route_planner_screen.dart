@@ -7,6 +7,8 @@ import 'package:walkloop/core/models/walk_request.dart';
 import 'package:walkloop/core/models/walk_route.dart';
 import 'package:walkloop/features/map/presentation/walk_map_view.dart';
 import 'package:walkloop/features/route_planner/providers/route_planner_provider.dart';
+import 'package:walkloop/features/walk_session/presentation/walk_session_screen.dart';
+import 'package:walkloop/features/walk_session/providers/walk_session_provider.dart';
 
 class RoutePlannerScreen extends ConsumerStatefulWidget {
   const RoutePlannerScreen({super.key});
@@ -72,6 +74,28 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
       CameraFit.bounds(
         bounds: bounds,
         padding: const EdgeInsets.fromLTRB(44, 140, 44, 320),
+      ),
+    );
+  }
+
+  void _onStartWalk() {
+    final state = ref.read(routePlannerProvider);
+    final selected = state.selectedRoute;
+    if (selected == null) {
+      return;
+    }
+
+    ref.read(walkSessionProvider.notifier).startWalk(
+          route: selected,
+          mode: state.mode,
+          startPoint: state.startPoint,
+          endPoint: state.endPoint,
+          initialPosition: state.currentLocation ?? state.startPoint,
+        );
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const WalkSessionScreen(),
       ),
     );
   }
@@ -277,6 +301,7 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                     notifier: notifier,
                     formatDuration: _formatDuration,
                     onGenerate: _onGenerateRoutes,
+                    onStartWalk: _onStartWalk,
                     onSelectRoute: (route) {
                       notifier.selectRoute(route.id);
                       _fitSingleRoute(route);
@@ -298,6 +323,7 @@ class _PlannerBottomCard extends StatelessWidget {
     required this.notifier,
     required this.formatDuration,
     required this.onGenerate,
+    required this.onStartWalk,
     required this.onSelectRoute,
   });
 
@@ -305,6 +331,7 @@ class _PlannerBottomCard extends StatelessWidget {
   final RoutePlannerNotifier notifier;
   final String Function(Duration) formatDuration;
   final VoidCallback onGenerate;
+  final VoidCallback onStartWalk;
   final ValueChanged<WalkRoute> onSelectRoute;
 
   static const List<double> _speedPresets = <double>[3.5, 4.5, 5.0, 6.0];
@@ -418,31 +445,53 @@ class _PlannerBottomCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: state.canGenerate ? onGenerate : null,
-              icon: state.isGeneratingRoutes
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Icon(
-                      state.routes.isEmpty ? Icons.directions_walk : Icons.refresh,
+            if (state.routes.isEmpty)
+              FilledButton.icon(
+                onPressed: state.canGenerate ? onGenerate : null,
+                icon: state.isGeneratingRoutes
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.directions_walk),
+                label: Text(
+                  state.isGeneratingRoutes
+                      ? 'Подбираем маршруты...'
+                      : state.mode == WalkMode.pointToPoint &&
+                              state.endPoint == null
+                          ? 'Выберите точку B на карте'
+                          : 'Построить 3 маршрута',
+                ),
+              )
+            else
+              Row(
+                children: <Widget>[
+                  OutlinedButton.icon(
+                    onPressed: state.canGenerate ? onGenerate : null,
+                    icon: state.isGeneratingRoutes
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh, size: 18),
+                    label: const Text('Другие'),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed:
+                          state.isGeneratingRoutes ? null : onStartWalk,
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('Начать прогулку'),
                     ),
-              label: Text(
-                state.isGeneratingRoutes
-                    ? 'Подбираем маршруты...'
-                    : state.mode == WalkMode.pointToPoint &&
-                            state.endPoint == null
-                        ? 'Выберите точку B на карте'
-                        : state.routes.isEmpty
-                            ? 'Построить 3 маршрута'
-                            : 'Другие варианты',
+                  ),
+                ],
               ),
-            ),
           ],
         ),
       ),

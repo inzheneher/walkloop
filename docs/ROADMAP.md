@@ -25,14 +25,14 @@
 - [x] Render all 3 route variants simultaneously on the map (distinct colors/opacity), selectable by tapping on bottom variant cards (showing distance + estimated duration).
 - [x] Unit tests for ORS response parsing and `A -> B` waypoint/scaling math.
 
-## Phase 3 — Walk Session Mode (MVP)
-- [ ] Add "Начать прогулку" button for the selected route.
-- [ ] Transition map into active walk mode:
+## Phase 3 — Walk Session Mode (MVP — Completed)
+- [x] Add "Начать прогулку" button for the selected route.
+- [x] Transition map into active walk mode:
   - Highlight active route, hide unselected variants.
   - Live GPS dot with heading + auto-follow toggle ("Центрировать на мне").
   - Thin breadcrumb trail of walked path.
-  - Live HUD: elapsed time, walked distance, Finish button.
-- [ ] Unit tests for walk session distance accumulation and state transitions.
+  - Live HUD: elapsed time, walked distance, progress bar, Finish button.
+- [x] Unit tests for walk session distance accumulation and state transitions.
 
 ## Phase 4 — Post-MVP & Multi-Platform Polish
 - [ ] Run & polish on **iOS** and **macOS** (Info.plist / macOS entitlements for location & network).
