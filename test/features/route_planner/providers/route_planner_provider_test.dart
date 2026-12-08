@@ -1,0 +1,108 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:walkloop/core/location/location_service.dart';
+import 'package:walkloop/core/models/walk_request.dart';
+import 'package:walkloop/features/route_planner/providers/route_planner_provider.dart';
+
+class _FakeLocationService extends LocationService {
+  _FakeLocationService(this.position);
+
+  final Position? position;
+
+  @override
+  Future<Position?> getCurrentPosition() async => position;
+}
+
+Position _makePosition(double lat, double lng) {
+  return Position(
+    latitude: lat,
+    longitude: lng,
+    timestamp: DateTime(2026, 12, 8),
+    accuracy: 5,
+    altitude: 0,
+    altitudeAccuracy: 1,
+    heading: 0,
+    headingAccuracy: 1,
+    speed: 0,
+    speedAccuracy: 1,
+  );
+}
+
+void main() {
+  group('RoutePlannerNotifier', () {
+    test('loads current GPS and snaps start point A by default', () async {
+      final container = ProviderContainer(
+        overrides: <Override>[
+          locationServiceProvider.overrideWithValue(
+            _FakeLocationService(_makePosition(40.7128, -74.0060)),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final result = await container
+          .read(routePlannerProvider.notifier)
+          .loadCurrentLocation();
+
+      final state = container.read(routePlannerProvider);
+      expect(result, equals(const LatLng(40.7128, -74.0060)));
+      expect(state.currentLocation, equals(const LatLng(40.7128, -74.0060)));
+      expect(state.startPoint, equals(const LatLng(40.7128, -74.0060)));
+      expect(state.locationError, isNull);
+    });
+
+    test('sets graceful locationError when GPS permission is denied', () async {
+      final container = ProviderContainer(
+        overrides: <Override>[
+          locationServiceProvider.overrideWithValue(
+            _FakeLocationService(null),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final result = await container
+          .read(routePlannerProvider.notifier)
+          .loadCurrentLocation();
+
+      final state = container.read(routePlannerProvider);
+      expect(result, isNull);
+      expect(state.locationError, isNotNull);
+      expect(state.isLocating, isFalse);
+    });
+
+    test('moves start A on map tap in loop mode', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      const tapped = LatLng(48.8566, 2.3522);
+      container.read(routePlannerProvider.notifier).onMapTap(tapped);
+
+      final state = container.read(routePlannerProvider);
+      expect(state.startPoint, equals(tapped));
+      expect(state.endPoint, isNull);
+    });
+
+    test('sets end B on map tap after switching to pointToPoint mode', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(routePlannerProvider.notifier);
+      notifier.setMode(WalkMode.pointToPoint);
+
+      const destination = LatLng(48.8606, 2.3376);
+      notifier.onMapTap(destination);
+
+      final state = container.read(routePlannerProvider);
+      expect(state.mode, equals(WalkMode.pointToPoint));
+      expect(state.endPoint, equals(destination));
+      expect(state.startPoint, equals(RoutePlannerState.defaultCenter));
+
+      // Switching back to loop clears endPoint B.
+      notifier.setMode(WalkMode.loop);
+      expect(container.read(routePlannerProvider).endPoint, isNull);
+    });
+  });
+}

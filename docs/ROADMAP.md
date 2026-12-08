@@ -8,11 +8,11 @@
 - [x] Configure Android location permissions in `android/app/src/main/AndroidManifest.xml`.
 - [x] Verify `flutter analyze` (0 issues) and `flutter test` (3/3 passed).
 
-## Phase 1 — Interactive Map & Location
-- [ ] Integrate `flutter_map` with OpenStreetMap tiles in `features/map/`.
-- [ ] Show current GPS position as default start point (`A`).
-- [ ] Allow moving start point `A` and setting end point `B` by tapping on the map.
-- [ ] Add "Recenter on me" button and clean permission-denied fallback UI.
+## Phase 1 — Interactive Map & Location (Completed)
+- [x] Integrate `flutter_map` with OpenStreetMap tiles in `features/map/`.
+- [x] Show current GPS position as default start point (`A`).
+- [x] Allow moving start point `A` and setting end point `B` by tapping on the map.
+- [x] Add "Recenter on me" button and clean permission-denied fallback UI.
 
 ## Phase 2 — Route Planner & OpenRouteService Integration
 - [ ] Build planner bottom sheet / panel:

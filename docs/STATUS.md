@@ -4,29 +4,33 @@
 > Read this file at the start of every session and update it before ending your session.
 
 ## Current Phase
-**Phase 1 — Interactive Map & Location** (Phase 0 completed)
+**Phase 2 — Route Planner & OpenRouteService Integration** (Phase 1 completed)
 
 ## Completed
-- **Phase 0 complete**:
-  - Created `/Users/inzheneher/LAB/walkloop` with feature-first structure (`lib/app`, `lib/core`, `lib/features`, `test`).
-  - Installed Flutter 3.50.1 (Dart 3.14.0) and generated `android/`, `ios/`, `macos/` platform folders.
-  - Added dependencies (`flutter_riverpod`, `flutter_map`, `latlong2`, `geolocator`, `http`, `material_ui`).
-  - Configured Android `INTERNET`, `ACCESS_FINE_LOCATION`, and `ACCESS_COARSE_LOCATION` permissions in `android/app/src/main/AndroidManifest.xml`.
-  - Added starter domain models (`WalkRequest`, `WalkRoute`), `RoutingProvider` contract, `OrsRoutingProvider` stub, working `MockRoutingProvider`, and `LocationService`.
-  - Verified `flutter analyze` (0 issues) and `flutter test` (3/3 tests passing).
-  - Set up multi-agent configs: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.agents/rules/walkloop.md`, and `docs/*`.
+- **Phase 0 complete**: Flutter 3.50.1 scaffold (`android/`, `ios/`, `macos/`), dependencies, Android permissions, multi-agent configs, initial commit pushed to `git@github.com:inzheneher/walkloop.git`.
+- **Phase 1 complete**:
+  - Created Riverpod state & providers in `lib/features/route_planner/providers/route_planner_provider.dart` (`locationServiceProvider`, `routingProvider`, `RoutePlannerState`, `RoutePlannerNotifier`).
+  - Built reusable OpenStreetMap widget in `lib/features/map/presentation/walk_map_view.dart` (`flutter_map`, OSM tiles with custom `userAgentPackageName`, GPS blue dot, A/B route pins, polyline layer ready for Phase 2).
+  - Updated `lib/features/route_planner/presentation/route_planner_screen.dart` with full-screen map, `Петля A → A` / `Из A в B` mode toggle, A/B tap target chips, GPS recenter FAB, `A = GPS` quick snap, and graceful permission-denied banner.
+  - Added unit tests in `test/features/route_planner/providers/route_planner_provider_test.dart` and updated `test/widget_test.dart`.
+  - Verified `flutter analyze` (0 issues) and `flutter test` (7/7 passed).
 
-## Next Up (Phase 1)
-1. Build reusable OpenStreetMap widget in `lib/features/map/presentation/` using `flutter_map`.
-2. Wire `LocationService` into Riverpod providers to center on current GPS and set default start point `A`.
-3. Support moving start point `A` and picking optional end point `B` via map tap.
-4. Add "Recenter on me" FAB and graceful permission-denied fallback UI.
+## Next Up (Phase 2)
+1. Add route planner bottom panel controls:
+   - Goal toggle: `Дистанция (км)` vs `Время (мин)` + walking speed input/slider (default `5.0 km/h`).
+   - «Построить маршруты» button triggering `routingProvider.generateRoutes(request)`.
+2. Implement `OrsRoutingProvider` in `lib/core/routing/ors_routing_provider.dart`:
+   - Loop mode (`A -> A`) via ORS `/v2/directions/foot-walking/geojson` with `round_trip` (3 distinct seeds).
+   - Point-to-point detour mode (`A -> B`) via iterative waypoint/ellipse algorithm (3 variants).
+   - Graceful fallback to `MockRoutingProvider` when `ORS_API_KEY` is not provided (with subtle UI badge).
+3. Render all 3 generated variants simultaneously on `WalkMapView` and add bottom variant cards (distance + estimated duration) to switch the active route.
+4. Add unit tests for ORS GeoJSON parsing and `A -> B` detour waypoint math.
 
 ## Known Blockers / Notes
-- Flutter 3.50 deprecates `package:flutter/material.dart` in favor of `package:material_ui/material_ui.dart` (already added to `pubspec.yaml` and documented in `AGENTS.md`).
-- `ORS_API_KEY` will be needed in Phase 2; `MockRoutingProvider` works offline for Phase 1–2 UI dev.
+- Flutter 3.50 deprecates `package:flutter/material.dart` in favor of `package:material_ui/material_ui.dart` (documented in `AGENTS.md`).
+- `ORS_API_KEY` is needed to test real street routing in Phase 2 (`flutter run --dart-define=ORS_API_KEY=...`); without it, `MockRoutingProvider` works offline.
 
 ## Last Session Handoff
 - **Date**: 2026-12-08
 - **Agent**: Antigravity
-- **Summary**: Completed Phase 0 bootstrap (`flutter create`, `flutter pub get`, Android location permissions, `material_ui` migration for Flutter 3.50, `flutter analyze` = 0 issues, `flutter test` = 3/3 passed). Repo is ready to begin Phase 1.
+- **Summary**: Completed Phase 1 (OpenStreetMap `WalkMapView`, Riverpod `RoutePlannerNotifier`, GPS auto-locate + recenter, A/B tap placement, permission fallback, 7/7 tests passing, 0 analyzer issues). Ready to start Phase 2.
