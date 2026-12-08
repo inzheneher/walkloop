@@ -129,13 +129,31 @@ void main() {
         equals(firstBatch[1].id),
       );
 
-      // Regenerating increments seedOffset and returns fresh geometry.
+      // Regenerating increments seedOffset, keeps previous batch in history,
+      // and allows stepping back and forward without new API calls.
       final secondBatch = await notifier.generateRoutes();
-      expect(container.read(routePlannerProvider).seedOffset, equals(1));
+      final stateAfterSecond = container.read(routePlannerProvider);
+      expect(stateAfterSecond.seedOffset, equals(1));
+      expect(stateAfterSecond.totalBatches, equals(2));
+      expect(stateAfterSecond.activeHistoryIndex, equals(1));
+      expect(stateAfterSecond.hasPreviousBatch, isTrue);
+      expect(stateAfterSecond.hasNextBatch, isFalse);
       expect(
         secondBatch.first.points[1],
         isNot(equals(firstBatch.first.points[1])),
       );
+
+      final restoredFirst = notifier.showPreviousRouteBatch();
+      expect(restoredFirst.first.points[1], equals(firstBatch.first.points[1]));
+      expect(container.read(routePlannerProvider).activeHistoryIndex, equals(0));
+      expect(container.read(routePlannerProvider).hasNextBatch, isTrue);
+
+      final restoredSecond = notifier.showNextRouteBatch();
+      expect(
+        restoredSecond.first.points[1],
+        equals(secondBatch.first.points[1]),
+      );
+      expect(container.read(routePlannerProvider).activeHistoryIndex, equals(1));
     });
   });
 }

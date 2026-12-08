@@ -7,7 +7,7 @@ import 'package:walkloop/core/l10n/app_strings.dart';
 import 'package:walkloop/core/models/walk_request.dart';
 import 'package:walkloop/core/models/walk_route.dart';
 
-class WalkMapView extends StatelessWidget {
+class WalkMapView extends StatefulWidget {
   const WalkMapView({
     required this.mapController,
     required this.initialCenter,
@@ -50,14 +50,39 @@ class WalkMapView extends StatelessWidget {
   }
 
   @override
+  State<WalkMapView> createState() => _WalkMapViewState();
+}
+
+class _WalkMapViewState extends State<WalkMapView> {
+  double _rotationDegrees = 0;
+
+  void _stepZoom(double delta) {
+    final camera = widget.mapController.camera;
+    final nextZoom = (camera.zoom + delta).clamp(3.0, 19.0);
+    widget.mapController.move(camera.center, nextZoom);
+  }
+
+  void _resetNorth() {
+    widget.mapController.rotate(0);
+    if (_rotationDegrees != 0) {
+      setState(() => _rotationDegrees = 0);
+    }
+  }
+
+  bool get _isRotated {
+    final normalized = ((_rotationDegrees % 360) + 360) % 360;
+    return normalized > 1.0 && normalized < 359.0;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final unselectedPolylines = <Polyline>[];
     final selectedPolylines = <Polyline>[];
 
-    for (var i = 0; i < routes.length; i++) {
-      final route = routes[i];
-      final isSelected = route.id == selectedRouteId;
-      final baseColor = colorForVariant(i);
+    for (var i = 0; i < widget.routes.length; i++) {
+      final route = widget.routes[i];
+      final isSelected = route.id == widget.selectedRouteId;
+      final baseColor = WalkMapView.colorForVariant(i);
 
       if (isSelected) {
         selectedPolylines.add(
@@ -88,9 +113,9 @@ class WalkMapView extends StatelessWidget {
     final polylines = <Polyline>[
       ...unselectedPolylines,
       ...selectedPolylines,
-      if (walkedTrail.length >= 2)
+      if (widget.walkedTrail.length >= 2)
         Polyline(
-          points: walkedTrail,
+          points: widget.walkedTrail,
           strokeWidth: 3.5,
           color: const Color(0xFF0288D1),
         ),
@@ -98,7 +123,7 @@ class WalkMapView extends StatelessWidget {
 
     final markers = <Marker>[
       Marker(
-        point: startPoint,
+        point: widget.startPoint,
         width: 44,
         height: 44,
         alignment: Alignment.topCenter,
@@ -107,9 +132,9 @@ class WalkMapView extends StatelessWidget {
           color: Color(0xFF2E7D32),
         ),
       ),
-      if (mode == WalkMode.pointToPoint && endPoint != null)
+      if (widget.mode == WalkMode.pointToPoint && widget.endPoint != null)
         Marker(
-          point: endPoint!,
+          point: widget.endPoint!,
           width: 44,
           height: 44,
           alignment: Alignment.topCenter,
@@ -118,14 +143,14 @@ class WalkMapView extends StatelessWidget {
             color: Color(0xFFD84315),
           ),
         ),
-      if (currentLocation != null && userHeadingDegrees != null)
+      if (widget.currentLocation != null && widget.userHeadingDegrees != null)
         Marker(
-          point: currentLocation!,
+          point: widget.currentLocation!,
           width: 36,
           height: 36,
           alignment: Alignment.center,
           child: Transform.rotate(
-            angle: userHeadingDegrees! * (math.pi / 180.0),
+            angle: widget.userHeadingDegrees! * (math.pi / 180.0),
             child: const Icon(
               Icons.navigation,
               size: 22,
@@ -138,16 +163,21 @@ class WalkMapView extends StatelessWidget {
     return Stack(
       children: <Widget>[
         FlutterMap(
-          mapController: mapController,
+          mapController: widget.mapController,
           options: MapOptions(
-            initialCenter: initialCenter,
-            initialZoom: initialZoom,
+            initialCenter: widget.initialCenter,
+            initialZoom: widget.initialZoom,
             minZoom: 3,
             maxZoom: 19,
-            onTap: onTap == null ? null : (_, point) => onTap!(point),
-            onPositionChanged: (_, hasGesture) {
+            onTap:
+                widget.onTap == null ? null : (_, point) => widget.onTap!(point),
+            onPositionChanged: (camera, hasGesture) {
               if (hasGesture) {
-                onUserPan?.call();
+                widget.onUserPan?.call();
+              }
+              final nextRotation = camera.rotation;
+              if ((nextRotation - _rotationDegrees).abs() > 0.5) {
+                setState(() => _rotationDegrees = nextRotation);
               }
             },
           ),
@@ -157,18 +187,19 @@ class WalkMapView extends StatelessWidget {
               userAgentPackageName: 'com.inzheneher.walkloop',
             ),
             if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
-            if (currentLocation != null)
+            if (widget.currentLocation != null)
               CircleLayer(
                 circles: <CircleMarker>[
                   CircleMarker(
-                    point: currentLocation!,
+                    point: widget.currentLocation!,
                     radius: 22,
                     color: const Color(0xFF1E88E5).withValues(alpha: 0.2),
-                    borderColor: const Color(0xFF1E88E5).withValues(alpha: 0.4),
+                    borderColor:
+                        const Color(0xFF1E88E5).withValues(alpha: 0.4),
                     borderStrokeWidth: 1,
                   ),
                   CircleMarker(
-                    point: currentLocation!,
+                    point: widget.currentLocation!,
                     radius: 7,
                     color: const Color(0xFF1E88E5),
                     borderColor: Colors.white,
@@ -184,20 +215,60 @@ class WalkMapView extends StatelessWidget {
           top: 0,
           bottom: 0,
           child: Center(
-            child: _ZoomControls(
-              onZoomIn: () => _stepZoom(1.0),
-              onZoomOut: () => _stepZoom(-1.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (_isRotated) ...<Widget>[
+                  _CompassResetButton(
+                    rotationDegrees: _rotationDegrees,
+                    onTap: _resetNorth,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                _ZoomControls(
+                  onZoomIn: () => _stepZoom(1.0),
+                  onZoomOut: () => _stepZoom(-1.0),
+                ),
+              ],
             ),
           ),
         ),
       ],
     );
   }
+}
 
-  void _stepZoom(double delta) {
-    final camera = mapController.camera;
-    final nextZoom = (camera.zoom + delta).clamp(3.0, 19.0);
-    mapController.move(camera.center, nextZoom);
+class _CompassResetButton extends StatelessWidget {
+  const _CompassResetButton({
+    required this.rotationDegrees,
+    required this.onTap,
+  });
+
+  final double rotationDegrees;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
+    return Material(
+      elevation: 3,
+      shape: const CircleBorder(),
+      color: theme.colorScheme.surface.withValues(alpha: 0.94),
+      child: IconButton(
+        tooltip: strings.resetNorth,
+        onPressed: onTap,
+        visualDensity: VisualDensity.compact,
+        icon: Transform.rotate(
+          angle: rotationDegrees * (math.pi / 180.0),
+          child: const Icon(
+            Icons.navigation,
+            size: 20,
+            color: Color(0xFFD32F2F),
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -47,6 +47,13 @@ class AppStrings {
   // Map controls
   String get zoomIn => isRu ? 'Приблизить' : 'Zoom in';
   String get zoomOut => isRu ? 'Отдалить' : 'Zoom out';
+  String get resetNorth => isRu ? 'Ориентация на север' : 'Reset north';
+  String get previousRoutesTooltip =>
+      isRu ? 'Предыдущие варианты' : 'Previous batch';
+  String get nextRoutesTooltip =>
+      isRu ? 'Следующие варианты' : 'Next batch';
+  String routeBatchLabel(int current, int total) =>
+      isRu ? 'Набор $current / $total' : 'Set $current / $total';
 
   // Route planner screen
   String get modeLoop => isRu ? 'Петля A → A' : 'Loop A → A';

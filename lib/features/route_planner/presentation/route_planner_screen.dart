@@ -50,7 +50,10 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
     if (!mounted || routes.isEmpty) {
       return;
     }
+    _fitRoutes(routes);
+  }
 
+  void _fitRoutes(List<WalkRoute> routes) {
     final allPoints = <LatLng>[
       for (final route in routes) ...route.points,
     ];
@@ -340,6 +343,18 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                         ? null
                         : _localizeRouteError(state.routeError!, strings),
                     onGenerate: _onGenerateRoutes,
+                    onPreviousBatch: () {
+                      final batch = notifier.showPreviousRouteBatch();
+                      if (batch.isNotEmpty) {
+                        _fitRoutes(batch);
+                      }
+                    },
+                    onNextBatch: () {
+                      final batch = notifier.showNextRouteBatch();
+                      if (batch.isNotEmpty) {
+                        _fitRoutes(batch);
+                      }
+                    },
                     onStartWalk: _onStartWalk,
                     onOpenSettings: _openSettings,
                     onSelectRoute: (route) {
@@ -365,6 +380,8 @@ class _PlannerBottomCard extends StatelessWidget {
     required this.hasOrsApiKey,
     required this.routeErrorText,
     required this.onGenerate,
+    required this.onPreviousBatch,
+    required this.onNextBatch,
     required this.onStartWalk,
     required this.onOpenSettings,
     required this.onSelectRoute,
@@ -376,6 +393,8 @@ class _PlannerBottomCard extends StatelessWidget {
   final bool hasOrsApiKey;
   final String? routeErrorText;
   final VoidCallback onGenerate;
+  final VoidCallback onPreviousBatch;
+  final VoidCallback onNextBatch;
   final VoidCallback onStartWalk;
   final VoidCallback onOpenSettings;
   final ValueChanged<WalkRoute> onSelectRoute;
@@ -475,7 +494,38 @@ class _PlannerBottomCard extends StatelessWidget {
               ),
             ],
             if (state.routes.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 8),
+              if (state.totalBatches > 1) ...<Widget>[
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    IconButton(
+                      tooltip: strings.previousRoutesTooltip,
+                      visualDensity: VisualDensity.compact,
+                      onPressed:
+                          state.hasPreviousBatch ? onPreviousBatch : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Text(
+                      strings.routeBatchLabel(
+                        state.activeHistoryIndex + 1,
+                        state.totalBatches,
+                      ),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: strings.nextRoutesTooltip,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: state.hasNextBatch ? onNextBatch : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+              ] else
+                const SizedBox(height: 8),
               Row(
                 children: <Widget>[
                   for (var i = 0; i < state.routes.length; i++) ...<Widget>[

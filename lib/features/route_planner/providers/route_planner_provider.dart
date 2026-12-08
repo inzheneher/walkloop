@@ -42,12 +42,14 @@ class RoutePlannerState {
     this.isGeneratingRoutes = false,
     this.routeError,
     this.seedOffset = 0,
-    this.routes = const <WalkRoute>[],
+    this.routeHistory = const <List<WalkRoute>>[],
+    this.activeHistoryIndex = -1,
     this.selectedRouteId,
   });
 
   /// Neutral fallback center before GPS resolves (Berlin Mitte).
   static const LatLng defaultCenter = LatLng(52.5200, 13.4050);
+  static const int maxHistoryBatches = 10;
 
   final LatLng startPoint;
   final LatLng? endPoint;
@@ -63,8 +65,21 @@ class RoutePlannerState {
   final bool isGeneratingRoutes;
   final String? routeError;
   final int seedOffset;
-  final List<WalkRoute> routes;
+  final List<List<WalkRoute>> routeHistory;
+  final int activeHistoryIndex;
   final String? selectedRouteId;
+
+  List<WalkRoute> get routes {
+    if (activeHistoryIndex < 0 || activeHistoryIndex >= routeHistory.length) {
+      return const <WalkRoute>[];
+    }
+    return routeHistory[activeHistoryIndex];
+  }
+
+  bool get hasPreviousBatch => activeHistoryIndex > 0;
+  bool get hasNextBatch =>
+      activeHistoryIndex >= 0 && activeHistoryIndex < routeHistory.length - 1;
+  int get totalBatches => routeHistory.length;
 
   bool get canGenerate =>
       !isGeneratingRoutes &&
@@ -116,7 +131,8 @@ class RoutePlannerState {
     String? routeError,
     bool clearRouteError = false,
     int? seedOffset,
-    List<WalkRoute>? routes,
+    List<List<WalkRoute>>? routeHistory,
+    int? activeHistoryIndex,
     String? selectedRouteId,
     bool clearSelectedRouteId = false,
   }) {
@@ -137,7 +153,8 @@ class RoutePlannerState {
       isGeneratingRoutes: isGeneratingRoutes ?? this.isGeneratingRoutes,
       routeError: clearRouteError ? null : (routeError ?? this.routeError),
       seedOffset: seedOffset ?? this.seedOffset,
-      routes: routes ?? this.routes,
+      routeHistory: routeHistory ?? this.routeHistory,
+      activeHistoryIndex: activeHistoryIndex ?? this.activeHistoryIndex,
       selectedRouteId: clearSelectedRouteId
           ? null
           : (selectedRouteId ?? this.selectedRouteId),
@@ -195,7 +212,8 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
         tapTarget: MapTapTarget.start,
         clearEndPoint: true,
         clearRouteError: true,
-        routes: const <WalkRoute>[],
+        routeHistory: const <List<WalkRoute>>[],
+        activeHistoryIndex: -1,
         clearSelectedRouteId: true,
       );
     } else {
@@ -203,7 +221,8 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
         mode: mode,
         tapTarget: MapTapTarget.end,
         clearRouteError: true,
-        routes: const <WalkRoute>[],
+        routeHistory: const <List<WalkRoute>>[],
+        activeHistoryIndex: -1,
         clearSelectedRouteId: true,
       );
     }
@@ -246,7 +265,8 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
       state = state.copyWith(
         startPoint: point,
         clearRouteError: true,
-        routes: const <WalkRoute>[],
+        routeHistory: const <List<WalkRoute>>[],
+        activeHistoryIndex: -1,
         clearSelectedRouteId: true,
       );
       return;
@@ -255,7 +275,8 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
     state = state.copyWith(
       endPoint: point,
       clearRouteError: true,
-      routes: const <WalkRoute>[],
+      routeHistory: const <List<WalkRoute>>[],
+      activeHistoryIndex: -1,
       clearSelectedRouteId: true,
     );
   }
@@ -268,7 +289,8 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
     state = state.copyWith(
       startPoint: gps,
       clearRouteError: true,
-      routes: const <WalkRoute>[],
+      routeHistory: const <List<WalkRoute>>[],
+      activeHistoryIndex: -1,
       clearSelectedRouteId: true,
     );
   }
@@ -277,9 +299,36 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
     state = state.copyWith(selectedRouteId: routeId);
   }
 
+  List<WalkRoute> showPreviousRouteBatch() {
+    if (!state.hasPreviousBatch) {
+      return state.routes;
+    }
+    final nextIndex = state.activeHistoryIndex - 1;
+    final batch = state.routeHistory[nextIndex];
+    state = state.copyWith(
+      activeHistoryIndex: nextIndex,
+      selectedRouteId: batch.isNotEmpty ? batch.first.id : null,
+    );
+    return batch;
+  }
+
+  List<WalkRoute> showNextRouteBatch() {
+    if (!state.hasNextBatch) {
+      return state.routes;
+    }
+    final nextIndex = state.activeHistoryIndex + 1;
+    final batch = state.routeHistory[nextIndex];
+    state = state.copyWith(
+      activeHistoryIndex: nextIndex,
+      selectedRouteId: batch.isNotEmpty ? batch.first.id : null,
+    );
+    return batch;
+  }
+
   void clearRoutes() {
     state = state.copyWith(
-      routes: const <WalkRoute>[],
+      routeHistory: const <List<WalkRoute>>[],
+      activeHistoryIndex: -1,
       clearSelectedRouteId: true,
       clearRouteError: true,
     );
@@ -316,10 +365,22 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
 
     try {
       final generated = await ref.read(routingProvider).generateRoutes(request);
+      if (generated.isEmpty) {
+        state = state.copyWith(isGeneratingRoutes: false);
+        return generated;
+      }
+
+      final updatedHistory = List<List<WalkRoute>>.of(state.routeHistory)
+        ..add(generated);
+      if (updatedHistory.length > RoutePlannerState.maxHistoryBatches) {
+        updatedHistory.removeAt(0);
+      }
+
       state = state.copyWith(
         isGeneratingRoutes: false,
-        routes: generated,
-        selectedRouteId: generated.isNotEmpty ? generated.first.id : null,
+        routeHistory: updatedHistory,
+        activeHistoryIndex: updatedHistory.length - 1,
+        selectedRouteId: generated.first.id,
         clearRouteError: true,
       );
       return generated;
