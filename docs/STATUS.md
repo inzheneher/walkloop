@@ -10,13 +10,11 @@
 - **Phase 0 complete**: Flutter 3.50.1 scaffold (`android/`, `ios/`, `macos/`), dependencies, Android permissions, multi-agent configs, pushed to `git@github.com:inzheneher/walkloop.git`.
 - **Phase 1 complete** (`a379a80`): OpenStreetMap `WalkMapView`, Riverpod `RoutePlannerNotifier`, GPS auto-locate + recenter, A/B tap placement, permission fallback.
 - **Phase 2 complete** (`499f0b2`): OpenRouteService `OrsRoutingProvider` (using `https://api.heigit.org/openrouteservice`), `DetourWaypointCalculator` (`A -> B` iterative detour math), planner goal/speed controls, 3-variant map & card selector.
-- **Phase 3 complete (Android MVP)**:
-  - Created `lib/features/walk_session/providers/walk_session_provider.dart` (`WalkSessionState`, `WalkSessionNotifier`) streaming foreground GPS via `LocationService.watchPosition()`, filtering < 1.5 m jitter, accumulating walked distance & breadcrumb trail, tracking heading, elapsed timer, and `followUser` state.
-  - Upgraded `lib/features/map/presentation/walk_map_view.dart` with thin blue walked breadcrumb trail polyline, directional heading arrow marker, and `onUserPan` gesture callback.
-  - Built `lib/features/walk_session/presentation/walk_session_screen.dart` with clean no-turn-prompts walk UI: active route only, live HUD (time, walked/planned km, progress bar), auto-follow recenter FAB, and Finish button with confirmation dialog.
-  - Wired «Начать прогулку» + «Другие» buttons in `lib/features/route_planner/presentation/route_planner_screen.dart`.
-  - Added unit test `test/features/walk_session/providers/walk_session_provider_test.dart`.
-  - Verified `flutter analyze` (0 issues) and `flutter test` (15/15 passed).
+- **Phase 3 complete (Android MVP)** (`359c1df`): Walk session mode, GPS trail tracking, map `+`/`-` zoom controls, pushed to GitHub.
+- **Phase 4 (in progress)**:
+  - Added `shared_preferences` and `lib/core/config/app_settings_provider.dart` (`AppSettingsNotifier`) to persist ORS API key & default walking speed on-device.
+  - Added `lib/features/settings/presentation/settings_screen.dart` (accessible via ⚙️ button or tapping the `DEMO` badge) with clipboard paste, show/hide toggle, instant switch between `OrsRoutingProvider` and `MockRoutingProvider`.
+  - Added `test/core/config/app_settings_provider_test.dart`.
 
 ## Next Up (Phase 4)
 1. Commit & push Phase 3 (`git push`).

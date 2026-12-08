@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:walkloop/core/config/app_config.dart';
+import 'package:walkloop/core/config/app_settings_provider.dart';
 import 'package:walkloop/core/location/location_service.dart';
 import 'package:walkloop/core/models/walk_request.dart';
 import 'package:walkloop/core/models/walk_route.dart';
@@ -13,8 +14,9 @@ final locationServiceProvider = Provider<LocationService>((ref) {
 });
 
 final routingProvider = Provider<RoutingProvider>((ref) {
-  if (AppConfig.hasOrsApiKey) {
-    return OrsRoutingProvider(apiKey: AppConfig.orsApiKey);
+  final settings = ref.watch(appSettingsProvider);
+  if (settings.hasOrsApiKey) {
+    return OrsRoutingProvider(apiKey: settings.effectiveOrsApiKey);
   }
   return const MockRoutingProvider();
 });

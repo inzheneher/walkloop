@@ -2,11 +2,12 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:walkloop/core/config/app_config.dart';
+import 'package:walkloop/core/config/app_settings_provider.dart';
 import 'package:walkloop/core/models/walk_request.dart';
 import 'package:walkloop/core/models/walk_route.dart';
 import 'package:walkloop/features/map/presentation/walk_map_view.dart';
 import 'package:walkloop/features/route_planner/providers/route_planner_provider.dart';
+import 'package:walkloop/features/settings/presentation/settings_screen.dart';
 import 'package:walkloop/features/walk_session/presentation/walk_session_screen.dart';
 import 'package:walkloop/features/walk_session/providers/walk_session_provider.dart';
 
@@ -78,6 +79,14 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
     );
   }
 
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const SettingsScreen(),
+      ),
+    );
+  }
+
   void _onStartWalk() {
     final state = ref.read(routePlannerProvider);
     final selected = state.selectedRoute;
@@ -116,6 +125,7 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(routePlannerProvider);
+    final settings = ref.watch(appSettingsProvider);
     final notifier = ref.read(routePlannerProvider.notifier);
     final theme = Theme.of(context);
 
@@ -155,23 +165,40 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          SegmentedButton<WalkMode>(
-                            segments: const <ButtonSegment<WalkMode>>[
-                              ButtonSegment<WalkMode>(
-                                value: WalkMode.loop,
-                                label: Text('Петля A → A'),
-                                icon: Icon(Icons.loop),
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: SegmentedButton<WalkMode>(
+                                  segments: const <ButtonSegment<WalkMode>>[
+                                    ButtonSegment<WalkMode>(
+                                      value: WalkMode.loop,
+                                      label: Text('Петля A → A'),
+                                      icon: Icon(Icons.loop),
+                                    ),
+                                    ButtonSegment<WalkMode>(
+                                      value: WalkMode.pointToPoint,
+                                      label: Text('Из A в B'),
+                                      icon: Icon(Icons.route),
+                                    ),
+                                  ],
+                                  selected: <WalkMode>{state.mode},
+                                  onSelectionChanged: (selection) {
+                                    notifier.setMode(selection.first);
+                                  },
+                                ),
                               ),
-                              ButtonSegment<WalkMode>(
-                                value: WalkMode.pointToPoint,
-                                label: Text('Из A в B'),
-                                icon: Icon(Icons.route),
+                              const SizedBox(width: 4),
+                              IconButton(
+                                tooltip: 'Настройки',
+                                onPressed: _openSettings,
+                                icon: Icon(
+                                  Icons.settings,
+                                  color: settings.hasOrsApiKey
+                                      ? null
+                                      : theme.colorScheme.primary,
+                                ),
                               ),
                             ],
-                            selected: <WalkMode>{state.mode},
-                            onSelectionChanged: (selection) {
-                              notifier.setMode(selection.first);
-                            },
                           ),
                           const SizedBox(height: 8),
                           if (state.mode == WalkMode.pointToPoint)
@@ -299,9 +326,11 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                   _PlannerBottomCard(
                     state: state,
                     notifier: notifier,
+                    hasOrsApiKey: settings.hasOrsApiKey,
                     formatDuration: _formatDuration,
                     onGenerate: _onGenerateRoutes,
                     onStartWalk: _onStartWalk,
+                    onOpenSettings: _openSettings,
                     onSelectRoute: (route) {
                       notifier.selectRoute(route.id);
                       _fitSingleRoute(route);
@@ -321,17 +350,21 @@ class _PlannerBottomCard extends StatelessWidget {
   const _PlannerBottomCard({
     required this.state,
     required this.notifier,
+    required this.hasOrsApiKey,
     required this.formatDuration,
     required this.onGenerate,
     required this.onStartWalk,
+    required this.onOpenSettings,
     required this.onSelectRoute,
   });
 
   final RoutePlannerState state;
   final RoutePlannerNotifier notifier;
+  final bool hasOrsApiKey;
   final String Function(Duration) formatDuration;
   final VoidCallback onGenerate;
   final VoidCallback onStartWalk;
+  final VoidCallback onOpenSettings;
   final ValueChanged<WalkRoute> onSelectRoute;
 
   static const List<double> _speedPresets = <double>[3.5, 4.5, 5.0, 6.0];
@@ -372,25 +405,28 @@ class _PlannerBottomCard extends StatelessWidget {
                     },
                   ),
                 ),
-                if (!AppConfig.hasOrsApiKey) ...<Widget>[
+                if (!hasOrsApiKey) ...<Widget>[
                   const SizedBox(width: 8),
-                  Tooltip(
-                    message:
-                        'Запустите с --dart-define=ORS_API_KEY=... для реальных улиц',
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'DEMO',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onSecondaryContainer,
+                  InkWell(
+                    onTap: onOpenSettings,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Tooltip(
+                      message: 'Нажмите, чтобы добавить API-ключ ORS',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'DEMO',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.onSecondaryContainer,
+                          ),
                         ),
                       ),
                     ),
