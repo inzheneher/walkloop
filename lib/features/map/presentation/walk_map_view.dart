@@ -30,27 +30,56 @@ class WalkMapView extends StatelessWidget {
   final double initialZoom;
   final ValueChanged<LatLng> onTap;
 
-  static const List<Color> _routePalette = <Color>[
+  static const List<Color> routePalette = <Color>[
     Color(0xFF1B5E20),
     Color(0xFF1565C0),
-    Color(0xFF6A1B9A),
+    Color(0xFF8E24AA),
   ];
+
+  static Color colorForVariant(int index) {
+    return routePalette[index % routePalette.length];
+  }
 
   @override
   Widget build(BuildContext context) {
-    final polylines = <Polyline>[];
+    final unselectedPolylines = <Polyline>[];
+    final selectedPolylines = <Polyline>[];
+
     for (var i = 0; i < routes.length; i++) {
       final route = routes[i];
       final isSelected = route.id == selectedRouteId;
-      final baseColor = _routePalette[i % _routePalette.length];
-      polylines.add(
-        Polyline(
-          points: route.points,
-          strokeWidth: isSelected ? 6.0 : 4.0,
-          color: isSelected ? baseColor : baseColor.withValues(alpha: 0.45),
-        ),
-      );
+      final baseColor = colorForVariant(i);
+
+      if (isSelected) {
+        selectedPolylines.add(
+          Polyline(
+            points: route.points,
+            strokeWidth: 9.0,
+            color: Colors.white.withValues(alpha: 0.9),
+          ),
+        );
+        selectedPolylines.add(
+          Polyline(
+            points: route.points,
+            strokeWidth: 5.5,
+            color: baseColor,
+          ),
+        );
+      } else {
+        unselectedPolylines.add(
+          Polyline(
+            points: route.points,
+            strokeWidth: 4.0,
+            color: baseColor.withValues(alpha: 0.42),
+          ),
+        );
+      }
     }
+
+    final polylines = <Polyline>[
+      ...unselectedPolylines,
+      ...selectedPolylines,
+    ];
 
     final markers = <Marker>[
       Marker(

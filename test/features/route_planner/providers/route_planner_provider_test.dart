@@ -104,5 +104,38 @@ void main() {
       notifier.setMode(WalkMode.loop);
       expect(container.read(routePlannerProvider).endPoint, isNull);
     });
+
+    test('generates 3 routes, selects first, and rotates seed on regenerate',
+        () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(routePlannerProvider.notifier);
+      notifier.setGoalType(WalkGoalType.duration);
+      notifier.setTargetDurationMinutes(60);
+      notifier.setWalkingSpeedKmh(5.0);
+
+      final firstBatch = await notifier.generateRoutes();
+      expect(firstBatch, hasLength(3));
+
+      final stateAfterFirst = container.read(routePlannerProvider);
+      expect(stateAfterFirst.routes, hasLength(3));
+      expect(stateAfterFirst.selectedRouteId, equals(firstBatch.first.id));
+      expect(stateAfterFirst.effectiveDistanceKm, closeTo(5.0, 0.01));
+
+      notifier.selectRoute(firstBatch[1].id);
+      expect(
+        container.read(routePlannerProvider).selectedRouteId,
+        equals(firstBatch[1].id),
+      );
+
+      // Regenerating increments seedOffset and returns fresh geometry.
+      final secondBatch = await notifier.generateRoutes();
+      expect(container.read(routePlannerProvider).seedOffset, equals(1));
+      expect(
+        secondBatch.first.points[1],
+        isNot(equals(firstBatch.first.points[1])),
+      );
+    });
   });
 }

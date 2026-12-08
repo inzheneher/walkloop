@@ -37,6 +37,9 @@ class RoutePlannerState {
     this.tapTarget = MapTapTarget.start,
     this.isLocating = false,
     this.locationError,
+    this.isGeneratingRoutes = false,
+    this.routeError,
+    this.seedOffset = 0,
     this.routes = const <WalkRoute>[],
     this.selectedRouteId,
   });
@@ -55,8 +58,43 @@ class RoutePlannerState {
   final MapTapTarget tapTarget;
   final bool isLocating;
   final String? locationError;
+  final bool isGeneratingRoutes;
+  final String? routeError;
+  final int seedOffset;
   final List<WalkRoute> routes;
   final String? selectedRouteId;
+
+  bool get canGenerate =>
+      !isGeneratingRoutes &&
+      (mode == WalkMode.loop || endPoint != null);
+
+  WalkRoute? get selectedRoute {
+    if (routes.isEmpty) {
+      return null;
+    }
+    for (final route in routes) {
+      if (route.id == selectedRouteId) {
+        return route;
+      }
+    }
+    return routes.first;
+  }
+
+  /// Target distance in km (computed from duration + speed when in duration mode).
+  double get effectiveDistanceKm {
+    if (goalType == WalkGoalType.distance) {
+      return targetDistanceKm;
+    }
+    return (targetDurationMinutes / 60.0) * walkingSpeedKmh;
+  }
+
+  /// Target duration in minutes (computed from distance + speed when in distance mode).
+  int get effectiveDurationMinutes {
+    if (goalType == WalkGoalType.duration) {
+      return targetDurationMinutes;
+    }
+    return ((targetDistanceKm / walkingSpeedKmh) * 60.0).round();
+  }
 
   RoutePlannerState copyWith({
     LatLng? startPoint,
@@ -72,6 +110,10 @@ class RoutePlannerState {
     bool? isLocating,
     String? locationError,
     bool clearLocationError = false,
+    bool? isGeneratingRoutes,
+    String? routeError,
+    bool clearRouteError = false,
+    int? seedOffset,
     List<WalkRoute>? routes,
     String? selectedRouteId,
     bool clearSelectedRouteId = false,
@@ -90,6 +132,9 @@ class RoutePlannerState {
       isLocating: isLocating ?? this.isLocating,
       locationError:
           clearLocationError ? null : (locationError ?? this.locationError),
+      isGeneratingRoutes: isGeneratingRoutes ?? this.isGeneratingRoutes,
+      routeError: clearRouteError ? null : (routeError ?? this.routeError),
+      seedOffset: seedOffset ?? this.seedOffset,
       routes: routes ?? this.routes,
       selectedRouteId: clearSelectedRouteId
           ? null
@@ -149,6 +194,7 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
         mode: mode,
         tapTarget: MapTapTarget.start,
         clearEndPoint: true,
+        clearRouteError: true,
         routes: const <WalkRoute>[],
         clearSelectedRouteId: true,
       );
@@ -156,10 +202,36 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
       state = state.copyWith(
         mode: mode,
         tapTarget: MapTapTarget.end,
+        clearRouteError: true,
         routes: const <WalkRoute>[],
         clearSelectedRouteId: true,
       );
     }
+  }
+
+  void setGoalType(WalkGoalType goalType) {
+    if (goalType == state.goalType) {
+      return;
+    }
+    state = state.copyWith(goalType: goalType, clearRouteError: true);
+  }
+
+  void setTargetDistanceKm(double km) {
+    final clamped = km.clamp(1.0, 30.0);
+    state = state.copyWith(targetDistanceKm: clamped, clearRouteError: true);
+  }
+
+  void setTargetDurationMinutes(int minutes) {
+    final clamped = minutes.clamp(15, 300);
+    state = state.copyWith(
+      targetDurationMinutes: clamped,
+      clearRouteError: true,
+    );
+  }
+
+  void setWalkingSpeedKmh(double speedKmh) {
+    final clamped = speedKmh.clamp(2.5, 8.0);
+    state = state.copyWith(walkingSpeedKmh: clamped, clearRouteError: true);
   }
 
   void setTapTarget(MapTapTarget target) {
@@ -173,6 +245,7 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
     if (state.mode == WalkMode.loop || state.tapTarget == MapTapTarget.start) {
       state = state.copyWith(
         startPoint: point,
+        clearRouteError: true,
         routes: const <WalkRoute>[],
         clearSelectedRouteId: true,
       );
@@ -181,6 +254,7 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
 
     state = state.copyWith(
       endPoint: point,
+      clearRouteError: true,
       routes: const <WalkRoute>[],
       clearSelectedRouteId: true,
     );
@@ -193,9 +267,75 @@ class RoutePlannerNotifier extends Notifier<RoutePlannerState> {
     }
     state = state.copyWith(
       startPoint: gps,
+      clearRouteError: true,
       routes: const <WalkRoute>[],
       clearSelectedRouteId: true,
     );
+  }
+
+  void selectRoute(String routeId) {
+    state = state.copyWith(selectedRouteId: routeId);
+  }
+
+  void clearRoutes() {
+    state = state.copyWith(
+      routes: const <WalkRoute>[],
+      clearSelectedRouteId: true,
+      clearRouteError: true,
+    );
+  }
+
+  /// Generates walking route variants using the active [routingProvider].
+  /// Returns the generated routes (or empty list on error) so the map can fit bounds.
+  Future<List<WalkRoute>> generateRoutes() async {
+    if (state.mode == WalkMode.pointToPoint && state.endPoint == null) {
+      state = state.copyWith(
+        routeError: 'Сначала выберите точку финиша B на карте.',
+      );
+      return const <WalkRoute>[];
+    }
+
+    final nextSeed = state.routes.isEmpty ? state.seedOffset : state.seedOffset + 1;
+    state = state.copyWith(
+      isGeneratingRoutes: true,
+      clearRouteError: true,
+      seedOffset: nextSeed,
+    );
+
+    final request = WalkRequest(
+      start: state.startPoint,
+      end: state.mode == WalkMode.pointToPoint ? state.endPoint : null,
+      mode: state.mode,
+      goalType: state.goalType,
+      targetDistanceMeters: state.targetDistanceKm * 1000.0,
+      targetDuration: Duration(minutes: state.targetDurationMinutes),
+      walkingSpeedKmh: state.walkingSpeedKmh,
+      variantCount: AppConfig.defaultRouteVariants,
+      seedOffset: nextSeed,
+    );
+
+    try {
+      final generated = await ref.read(routingProvider).generateRoutes(request);
+      state = state.copyWith(
+        isGeneratingRoutes: false,
+        routes: generated,
+        selectedRouteId: generated.isNotEmpty ? generated.first.id : null,
+        clearRouteError: true,
+      );
+      return generated;
+    } on RoutingException catch (error) {
+      state = state.copyWith(
+        isGeneratingRoutes: false,
+        routeError: error.message,
+      );
+      return const <WalkRoute>[];
+    } catch (_) {
+      state = state.copyWith(
+        isGeneratingRoutes: false,
+        routeError: 'Не удалось построить маршруты. Попробуйте ещё раз.',
+      );
+      return const <WalkRoute>[];
+    }
   }
 }
 

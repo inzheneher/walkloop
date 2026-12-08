@@ -14,16 +14,16 @@
 - [x] Allow moving start point `A` and setting end point `B` by tapping on the map.
 - [x] Add "Recenter on me" button and clean permission-denied fallback UI.
 
-## Phase 2 — Route Planner & OpenRouteService Integration
-- [ ] Build planner bottom sheet / panel:
+## Phase 2 — Route Planner & OpenRouteService Integration (Completed)
+- [x] Build planner bottom sheet / panel:
   - Mode toggle: `Петля (A -> A)` vs `В точку Б (A -> B)`.
   - Goal toggle: `Дистанция (км)` vs `Время (мин)` + walking speed selector (default `5.0 km/h`).
   - "Построить маршруты" button.
-- [ ] Implement `OrsRoutingProvider`:
+- [x] Implement `OrsRoutingProvider`:
   - Loop mode via ORS `round_trip` (3 distinct variants).
   - Point-to-point detour mode (`A -> B`) via iterative waypoint/ellipse algorithm (3 variants).
-- [ ] Render all 3 route variants simultaneously on the map (distinct colors/opacity), selectable by tapping on the map or on bottom variant cards (showing distance + estimated duration).
-- [ ] Unit tests for ORS response parsing and `A -> B` waypoint/scaling math.
+- [x] Render all 3 route variants simultaneously on the map (distinct colors/opacity), selectable by tapping on bottom variant cards (showing distance + estimated duration).
+- [x] Unit tests for ORS response parsing and `A -> B` waypoint/scaling math.
 
 ## Phase 3 — Walk Session Mode (MVP)
 - [ ] Add "Начать прогулку" button for the selected route.

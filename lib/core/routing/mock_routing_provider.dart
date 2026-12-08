@@ -18,14 +18,16 @@ class MockRoutingProvider implements RoutingProvider {
     final variants = <WalkRoute>[];
 
     for (var i = 0; i < request.variantCount; i++) {
-      final bearingOffset = i * (360.0 / request.variantCount);
+      final bearingOffset =
+          ((i * (360.0 / request.variantCount)) + (request.seedOffset * 37.0)) %
+              360.0;
       final points = request.mode == WalkMode.loop
           ? _buildSyntheticLoop(request.start, targetMeters, bearingOffset)
           : _buildSyntheticDetour(
               request.start,
               request.end!,
               targetMeters,
-              i,
+              i + request.seedOffset,
             );
 
       final actualMeters = _polylineLengthMeters(points);

@@ -23,6 +23,7 @@ class WalkRequest {
     this.targetDuration,
     this.walkingSpeedKmh = 5.0,
     this.variantCount = 3,
+    this.seedOffset = 0,
   }) : assert(
           mode == WalkMode.loop || end != null,
           'end point is required when mode is WalkMode.pointToPoint',
@@ -36,6 +37,9 @@ class WalkRequest {
   final Duration? targetDuration;
   final double walkingSpeedKmh;
   final int variantCount;
+
+  /// Incremented when user asks for fresh alternatives.
+  final int seedOffset;
 
   /// Effective target distance in meters, converting duration + speed if needed.
   double get effectiveTargetDistanceMeters {
